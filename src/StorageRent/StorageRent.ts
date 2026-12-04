@@ -27,33 +27,32 @@ export function calculateMonthlyRent(baseMonthlyRent: number, leaseStartDate: Da
 
     const monthlyRentRecords : MonthlyRentRecords = [];
     
-    let rentDueDate = new Date(leaseStartDate);
+    let rentDueDate = getFirstPaymentDateInWindow(leaseStartDate, windowStartDate, dayOfMonthRentDue);
     let currentRent = baseMonthlyRent;
     let nextRentChangeDate = new Date(windowStartDate.getFullYear(), windowStartDate.getMonth() + rentRateChangeFrequency, 1);
-    let isFirstPayment = true;
 
     while (rentDueDate <= windowEndDate) {
         while (rentRateChangeFrequency > 0 && rentDueDate >= nextRentChangeDate) {
-            currentRent = calculateNewMonthlyRent(currentRent, rentChangeRate);
+
+            const isRentedOnChangedDate = leaseStartDate < nextRentChangeDate;
+            const canIncreaseRent = rentChangeRate > 0 && isRentedOnChangedDate;
+            const canDecreaseRent = rentChangeRate < 0 && !isRentedOnChangedDate;
+            if (canIncreaseRent || canDecreaseRent) {
+                currentRent = calculateNewMonthlyRent(currentRent, rentChangeRate);
+            }
+
             nextRentChangeDate = new Date(nextRentChangeDate.getFullYear(), nextRentChangeDate.getMonth() + rentRateChangeFrequency, 1);
         }
 
-        if (rentDueDate >= windowStartDate) {
-            const proration = isFirstPayment ? calculateProrationFactor(leaseStartDate, dayOfMonthRentDue) : 1;
+        const isLeaseStart = rentDueDate.getTime() === leaseStartDate.getTime();
+        const proration = isLeaseStart ? calculateProrationFactor(leaseStartDate, dayOfMonthRentDue) : 1;
+        monthlyRentRecords.push({
+            vacancy: rentDueDate < leaseStartDate,
+            rentAmount: roundToCents(currentRent * proration),
+            rentDueDate: new Date(rentDueDate),
+        });
 
-            monthlyRentRecords.push({
-                vacancy: false,
-                rentAmount: roundToCents(currentRent * proration),
-                rentDueDate: new Date(rentDueDate),
-            });
-        }
-        
-        rentDueDate = isFirstPayment
-            ? getFirstRegularDueDate(leaseStartDate, dayOfMonthRentDue)
-            : getNextMonthDueDate(rentDueDate, dayOfMonthRentDue);
-        isFirstPayment = false;
-
-
+        rentDueDate = getNextPaymentDate(rentDueDate, leaseStartDate, dayOfMonthRentDue);
     }
 
     return monthlyRentRecords;    
@@ -109,8 +108,10 @@ function getNextMonthDueDate(date: Date, dayOfMonthRentDue: number) {
 }
 
 /**
- * Returns the first regular due date after the lease starts:
- * the same month if the due day has not passed yet, otherwise the next month
+ * Returns the first regular due date after the lease starts
+ * @oaram leaseStartDate
+ * @param dayOfMonthRentDue
+ * @returns dueDate
  */
 function getFirstRegularDueDate(leaseStartDate: Date, dayOfMonthRentDue: number) {
     const dueDateInLeaseMonth = getDueDate(leaseStartDate.getFullYear(), leaseStartDate.getMonth(), dayOfMonthRentDue);
@@ -120,7 +121,10 @@ function getFirstRegularDueDate(leaseStartDate: Date, dayOfMonthRentDue: number)
 }
 
 /**
- * Returns the share of the monthly rent owed for the first payment, based on a 30-day month
+ * Returns the share of the monthly rent owed for the first payment
+ * @param leaseStartDate
+ * @param dayOfMonthRentDue
+ * @returns prorationFactor
  */
 function calculateProrationFactor(leaseStartDate: Date, dayOfMonthRentDue: number) {
     const leaseDay = leaseStartDate.getDate();
@@ -133,4 +137,38 @@ function calculateProrationFactor(leaseStartDate: Date, dayOfMonthRentDue: numbe
         return 1 - (leaseDay - dueDay) / daysInProrateMonth;
     }
     return 1;
+}
+
+/**
+ * Returns the first payment date inside the window
+ * @param leaseStartDate
+ * @param windowStartDate
+ * @param dayOfMonthRentDue
+ * @returns firstPaymentDateInWindow
+ */
+function getFirstPaymentDateInWindow(leaseStartDate: Date, windowStartDate: Date, dayOfMonthRentDue: number) {
+    const dueDateInWindowMonth = getDueDate(windowStartDate.getFullYear(), windowStartDate.getMonth(), dayOfMonthRentDue);
+    const firstRegularDueDate = dueDateInWindowMonth >= windowStartDate
+        ? dueDateInWindowMonth
+        : getNextMonthDueDate(windowStartDate, dayOfMonthRentDue);
+
+    const isLeaseStartingFirst = leaseStartDate >= windowStartDate && leaseStartDate < firstRegularDueDate;
+    return isLeaseStartingFirst ? new Date(leaseStartDate) : firstRegularDueDate;
+}
+
+/**
+ * Returns the payment date after the given one
+ * @param currentDueDate
+ * @param leaseStartDate
+ * @param dayOfMonthRentDue
+ * @returns nextPaymentDate
+ */
+function getNextPaymentDate(currentDueDate: Date, leaseStartDate: Date, dayOfMonthRentDue: number) {
+    if (currentDueDate.getTime() === leaseStartDate.getTime()) {
+        return getFirstRegularDueDate(leaseStartDate, dayOfMonthRentDue);
+    }
+
+    const nextRegularDueDate = getNextMonthDueDate(currentDueDate, dayOfMonthRentDue);
+    const isLeaseStartingNext = currentDueDate < leaseStartDate && leaseStartDate < nextRegularDueDate;
+    return isLeaseStartingNext ? new Date(leaseStartDate) : nextRegularDueDate;
 }
