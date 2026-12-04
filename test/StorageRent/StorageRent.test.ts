@@ -262,6 +262,40 @@ describe("calculateMonthlyRent function", () => {
         ]);
     });
 
+    it("changes the rent every 2 months", () => {
+        const result = calculate({
+            windowStartDate: new Date("2023-03-15T00:00:00"),
+            windowEndDate: new Date("2023-07-31T00:00:00"),
+            dayOfMonthRentDue: 15,
+            rentRateChangeFrequency: 2,
+            rentChangeRate: .1,
+        });
+
+        expect(result).toEqual([
+            { vacancy: false, rentAmount: 100, rentDueDate: new Date("2023-03-15T00:00:00") },
+            { vacancy: false, rentAmount: 100, rentDueDate: new Date("2023-04-15T00:00:00") },
+            { vacancy: false, rentAmount: 110, rentDueDate: new Date("2023-05-15T00:00:00") },
+            { vacancy: false, rentAmount: 110, rentDueDate: new Date("2023-06-15T00:00:00") },
+            { vacancy: false, rentAmount: 121, rentDueDate: new Date("2023-07-15T00:00:00") },
+        ]);
+    });
+    
+    it("starts at the next month due date when the window starts after the due day", () => {
+        const result = calculate({
+            windowStartDate: new Date("2023-03-15T00:00:00"),
+            windowEndDate: new Date("2023-07-31T00:00:00"),
+            rentRateChangeFrequency: 2,
+            rentChangeRate: .1,
+        });
+
+        expect(result).toEqual([
+            { vacancy: false, rentAmount: 100, rentDueDate: new Date("2023-04-01T00:00:00") },
+            { vacancy: false, rentAmount: 110, rentDueDate: new Date("2023-05-01T00:00:00") },
+            { vacancy: false, rentAmount: 110, rentDueDate: new Date("2023-06-01T00:00:00") },
+            { vacancy: false, rentAmount: 121, rentDueDate: new Date("2023-07-01T00:00:00") },
+        ]);
+    });
+
     
 
 })
