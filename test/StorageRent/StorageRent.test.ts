@@ -11,7 +11,7 @@ describe("calculateMonthlyRent function", () => {
         rentChangeRate: 0,
     };
 
-    function calculate(overrides: Partial<typeof defaultRentData> = {}) {
+    function calculate(overrides: Partial<typeof defaultRentData> = {}): Array<MonthlyRentRecord> {
         const casesData = { ...defaultRentData, ...overrides };
         return calculateMonthlyRent(casesData.baseMonthlyRent, casesData.leaseStartDate, casesData.windowStartDate,
             casesData.windowEndDate, casesData.dayOfMonthRentDue, casesData.rentRateChangeFrequency, casesData.rentChangeRate);

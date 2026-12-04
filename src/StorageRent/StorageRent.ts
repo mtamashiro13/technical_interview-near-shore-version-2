@@ -72,6 +72,7 @@ function calculateNewMonthlyRent(baseMonthlyRent: number, rentChangeRate: number
 
 /**
  * Determines if the year is a leap year
+ * Not used because the functions created work without this method
  * 
  * @param year 
  * @returns boolean
